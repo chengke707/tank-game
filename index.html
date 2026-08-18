@@ -1,438 +1,1050 @@
-<html lang="en-us"><script src="./pythons.js" type=module id="site" data-python="python3.12" data-LINES=42 data-COLUMNS=132 data-os="vtx,snd,gui" async defer>#<!--
-
-print("""
-Loading .webbuild from .webbuild.apk
-    Pygbag Version : 0.9.3
-    Template Version : 0.9.3
-    Python  : 3.12
-    CDN URL : ./
-    Screen  : 1280x720
-    Title   : .webbuild
-    Folder  : .webbuild
-    Authors : pgw
-    SPDX-License-Identifier: cookiecutter.spdx
-
-""")
-
-import sys
-import asyncio
-import platform
-import json
-from pathlib import Path
-
-# do not rename
-async def custom_site():
-    import embed
-    platform.document.body.style.background = "#7f7f7f"
-
-    platform.window.transfer.hidden = true
-    platform.window.canvas.style.visibility = "visible"
-
-
-    bundle = ".webbuild"
-
-    # the C or js loader could do that but be explicit.
-    appdir = Path(f"/data/data/{bundle}") # /data/data/.webbuild
-    appdir.mkdir()
-
-
-    # unpack filesystem from compressed archive into work dir
-    if platform.window.location.host.find('.itch.zone')>0:
-        import zipfile
-        async with platform.fopen(".webbuild.apk", "rb") as archive:
-            with zipfile.ZipFile(archive) as zip_ref:
-                zip_ref.extractall(appdir.as_posix())
-    else:
-        import tarfile
-        async with platform.fopen(".webbuild.tar.gz", "rb") as archive:
-            tar = tarfile.open(fileobj=archive, mode="r:gz")
-            tar.extractall(path=appdir.as_posix(), filter='tar')
-            tar.close()
-
-    # preloader will change to work dir and prepend it to sys.path
-    platform.run_main(PyConfig, loaderhome= appdir / "assets", loadermain=None)
-
-
-    # wait preloading complete : that includes images and wasm compilation of bundled modules
-    while embed.counter()<0:
-        await asyncio.sleep(.1)
-
-    main = appdir / "assets" / "main.py"
-
-    # TODO: test for window.webkitAudioContext and block aio loop until gesture if accessing media manager play
-    # before a gesture is recorded ( touch or click )
-
-    # test/wait user media interaction
-    if not platform.window.MM.UME:
-
-        # now that apk is mounted we have access to font cache
-        # but we need to fill __file__ that is not yet set
-        __import__(__name__).__file__ = main
-
-        # now make a prompt
-        msg  = "Ready to start ! Please click/touch page"
-        platform.window.infobox.innerText = msg
-        print("\n"*4, f"    * Waiting for media user engagement. {msg} *" , "\n"*4)
-
-        while not platform.window.MM.UME:
-            await asyncio.sleep(.1)
-
-    # start async top level machinery if not started and add a console in any case if requested.
-    await TopLevel_async_handler.start_toplevel(platform.shell, console=window.python.config.debug)
-
-    # now that apk is mounted we have access to font cache
-    # but we need to fill __file__/__name__ that are not yet set
-    __import__(__name__).__file__ = main
-
-
-    def ui_callback(pkg):
-        platform.window.infobox.innerText = f"installing {pkg}"
-
-    await shell.source(main, callback=ui_callback)
-
-    # if you don't reach that step
-    # your main.py has an infinite sync loop somewhere !
-
-    platform.window.infobox.style.display = "none"
-    platform.window.config.gui_divider = 1
-    platform.window.window_resize()
-    print("default.tmpl: done")
-
-    shell.interactive()
-
-asyncio.run( custom_site() )
-
-
-
-
-
-
-
-
-
-
-
-
-# BEGIN BLOCK
-#
-# now this is the html part you can (and should) customize
-# It is not mandatory : pygame-script when it reads the first line (also called
-# shebang ) of above code create absolute minimal widget set
-# required for running with default rules
-#
-# do not alter that comment block it is separating python code from html code
-# =============================================================================
-# --></script><head><!--
-//=============================================================================
-//
-//
-//
-//
-//
-//
-//
-
-    {%- if cookiecutter.comment != "" -%}
-{{cookiecutter.comment}}
-    {% endif %}
-
---><script type="application/javascript">
-// END BLOCK
-
-
-
-// this dict is available under PyConfig.config from __main__
-
-config = {
-    xtermjs : "1" ,
-    _sdl2 : "canvas",
-    user_canvas : 0,
-    user_canvas_managed : 0,
-    gui_divider : 2,
-    ume_block : 1,
-    can_close : 0,
-    archive : ".webbuild",
-    gui_debug : 2,
-    cdn : "./",
-    autorun : 0,
-    PYBUILD : "3.12",
-    fb_ar   :  1.77,
-    fb_width : "1280",
-    fb_height : "720"
-}
-
-function show_infobox() {
-    infobox.style.display = "block";
-
-    // Measure box
-    const w = infobox.offsetWidth;
-    const h = infobox.offsetHeight;
-
-    // Center in viewport
-    const left = (window.innerWidth - w) / 2;
-    const top = (window.innerHeight - h) / 2;
-
-    infobox.style.left = left + "px";
-    infobox.style.top = top + "px";
-}
-
-</script>
-
-    <title>.webbuild</title>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="viewport" content="height=device-height, initial-scale=1.0">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes"/>
-
-
-    <link rel="icon" type="image/png" href="favicon.png" sizes="16x16">
-
-    <style>
-        #status {
-            display: inline-block;
-            vertical-align: top;
-            margin-top: 20px;
-            margin-left: 30px;
-            font-weight: bold;
-            color: rgb(120, 120, 120);
-        }
-
-        #progress {
-            height: 20px;
-            width: 300px;
-        }
-
-        #infobox {
-            position: fixed; /* center relative to viewport */
-            background: green;
-            color: blue;
-            font-weight: bold;
-            padding: 12px 24px;
- /*           display: none; */
-            z-index: 999999;
-        }
-        div.emscripten { text-align: center; }
-        div.emscripten_border { border: 1px solid black; }
-        div.thick_border { border: 4px solid black; }
-
-        /* the canvas *must not* have any border or padding, or mouse coords will be wrong */
-        /* average size of droid screen 470dp x 320dp  */
-        canvas.emscripten {
-            border: 0px none;
-            background-color: transparent;
-            width: 100%;
-            height: 100%;
-            z-index: 5;
-
-            padding: 0;
-            margin: 0 auto;
-
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            left: 0;
-            right: 0;
-        }
-
-        body {
-            font-family: arial;
-            margin: 0;
-            padding: none;
-            background-color:powderblue;
-        }
-
-        .topright{
-           position:absolute;
-           top:0px;
-           right:0px;
-        }
-
-        .bottomright {
-            position:absolute;
-            top: 40%;
-            right: 0px;
-        }
-
-        .center {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .trinfo{
-           position: relative;
-           right: 0px;
-           border: 1px solid black;
-        }
-
-        .framed{
-           position: relative;
-           top: 150px;
-           right: 10px;
-           border: 1px solid black;
-        }
-    </style>
-
-    <script>
-/*
-        if (navigator.serviceWorker)
-            navigator.serviceWorker.register("./pygbag0.9.3.js")
-        else
-            console.warn("Service workers not supported")
-*/
-    </script>
-
-    <script src=".//browserfs.min.js"></script>
-
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>坦克大战 · Tank Battle</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0b0e12; overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #game {
+    width: min(100vw, calc(100vh * 4 / 3));
+    height: min(100vh, calc(100vw * 3 / 4));
+    display: block; background: #222c28;
+  }
+  /* 触屏虚拟手柄：仅在触屏设备显示，position:fixed 不随画面缩放 */
+  .ctl { display: none; }
+  #dpad { position: fixed; left: 16px; bottom: 16px; width: 200px; height: 200px; z-index: 10; }
+  .dbtn {
+    position: absolute; width: 64px; height: 64px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.25); border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 12px; color: rgba(255,255,255,0.9); font-size: 22px; padding: 0;
+  }
+  #btn-up { left: 68px; top: 0; }
+  #btn-left { left: 0; top: 68px; }
+  #btn-right { left: 136px; top: 68px; }
+  #btn-down { left: 68px; top: 136px; }
+  #btn-fire {
+    position: fixed; right: 20px; bottom: 20px; width: 80px; height: 80px; z-index: 10;
+    border-radius: 50%; font-size: 18px;
+    background: rgba(0,0,0,0.25); border: 2px solid rgba(255,255,255,0.35);
+    color: rgba(255,255,255,0.95); padding: 0;
+  }
+  body.touch #dpad { display: block; }
+  body.touch #btn-fire { display: flex; align-items: center; justify-content: center; }
+</style>
 </head>
-
 <body>
+<div id="stage"><canvas id="game" width="960" height="720"></canvas></div>
+<div id="dpad" class="ctl">
+  <button type="button" id="btn-up" class="dbtn" data-dir="up">▲</button>
+  <button type="button" id="btn-left" class="dbtn" data-dir="left">◀</button>
+  <button type="button" id="btn-right" class="dbtn" data-dir="right">▶</button>
+  <button type="button" id="btn-down" class="dbtn" data-dir="down">▼</button>
+</div>
+<button type="button" id="btn-fire" class="ctl">开火</button>
+<script>
+'use strict';
+/* =====================================================================
+ * 坦克大战 · 单文件轻量网页版（由 Python + Pygame 原样移植）
+ * 逻辑分辨率 960x720 @ 60fps（requestAnimationFrame 每帧推进一次）
+ * 全部贴图预渲染为离屏 canvas，逐帧只 blit；音效 WebAudio 程序合成
+ * ===================================================================== */
 
-    <div id="transfer" align=center>
-<!--        <div class="spinner" id='spinner'></div> -->
-        <div class="emscripten" id="status">Downloading...</div>
-        <div class="emscripten">
-            <progress value="0" max="100" id="progress"></progress>
-        </div>
-    </div>
+/* ==================== 常量（与 settings.py 完全一致） ==================== */
+const WINDOW_WIDTH = 960, WINDOW_HEIGHT = 720, FPS = 60;
+const GRID = 40, HUD_HEIGHT = 40, COLS = 24, ROWS = 17, PLAYFIELD_Y = 40;
+const TANK_SIZE = 40;
+const PLAYER_SPEED = 3.4, ENEMY_SPEED = 1.5;
+const BULLET_SIZE = 10;
+const PLAYER_BULLET_SPEED = 8.0, ENEMY_BULLET_SPEED = 5.5;
+const PLAYER_SHOOT_COOLDOWN = 14, ENEMY_SHOOT_COOLDOWN = 10;
+const PLAYER_MAX_BULLETS = 2;
+const SPAWN_SHIELD_FRAMES = 180;
+const PLAYER_LIVES = 3, ENEMY_TOTAL = 5, ENEMY_MAX_ACTIVE = 3;
+const ENEMY_SPAWN_INTERVAL = 180, SCORE_PER_KILL = 100;
+const PLAYER_SPAWN_CELLS = [[4,14],[18,14],[11,1]];
+const ENEMY_SPAWN_CELLS = [[1,1],[11,1],[21,1]];
+const RESPAWN_FRAMES = 70, END_DELAY = 55;
+const EXPLOSION_BIG = 34, EXPLOSION_SMALL = 22;
+const EMPTY = 0, BRICK = 1, STEEL = 2, WATER = 3;
 
+/* ==================== 颜色（RGB 全部照抄 settings.py） ==================== */
+const COLOR_BG_FALLBACK = [34,44,40];
+const HUD_BG = [18,22,28], HUD_LINE = [70,80,90];
+const TEXT_WHITE = [240,244,248], TEXT_GOLD = [255,205,70];
+const TEXT_RED = [255,90,80], TEXT_GRAY = [170,178,188];
+const BRICK_MORTAR = [118,58,38];
+const BRICK_BASE = [224,126,62], BRICK_BASE2 = [214,116,56];
+const BRICK_HI = [255,186,120], BRICK_LO = [176,86,42];
+const CK_BRICK_BASE = [240,168,70], CK_BRICK_HI = [255,214,130], CK_BRICK_LO = [196,122,44];
+const STEEL_BORDER = [96,104,116], STEEL_BASE = [148,156,170];
+const STEEL_HI = [208,214,224], STEEL_LO = [88,96,108];
+const WATER_A = [36,84,190], WATER_WAVE = [90,150,235], WATER_DARK = [24,62,150];
+const PLAYER_BODY = [70,150,70], PLAYER_TURRET = [120,200,110];
+const ENEMY_BODY = [196,62,54], ENEMY_TURRET = [235,120,96];
+const TRACK = [52,54,62], TRACK_LINE = [110,114,124];
+const EAGLE_STONE = [124,126,134], EAGLE_STONE_HI = [176,178,186], EAGLE_STONE_LO = [98,100,108];
+const EAGLE_BODY = [146,88,40], EAGLE_DARK = [116,66,30];
+const EAGLE_BEAK = [244,200,60], EAGLE_FLAG = [196,48,44];
+const BULLET_OUTER = [120,130,140], BULLET_INNER = [255,255,210];
+const EXPLOSION_OUTER = [250,180,60], EXPLOSION_MID = [255,120,40], EXPLOSION_INNER = [255,240,160];
+const SHARD_COLORS = [BRICK_BASE, BRICK_BASE2, BRICK_HI];
+const SPARK_COLORS = [[255,240,160],[255,200,90]];
 
+/* ==================== 方向 ==================== */
+const UP = 'up', DOWN = 'down', LEFT = 'left', RIGHT = 'right';
+const DIR_ORDER = [UP, DOWN, LEFT, RIGHT];
+const DIRS = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
+const OPPOSITE = { up:DOWN, down:UP, left:RIGHT, right:LEFT };
+const DIR_BY_CODE = { ArrowUp:UP, ArrowDown:DOWN, ArrowLeft:LEFT, ArrowRight:RIGHT };
 
-    <canvas class="emscripten" id="canvas"
-width="1px"
-height="1px"
-    oncontextmenu="event.preventDefault()" tabindex=1>
-    </canvas>
+/* ==================== 地图数据（与 level.py 完全一致） ==================== */
+const C_PATTERN = [
+  "0111110","1100000","1000000","1000000","1000000","1100000","0111110"
+];
+const K_PATTERN = [
+  "1000010","1000100","1001000","1010000","1100000","1010000","1001000"
+];
+const LETTERS = [
+  ["C", C_PATTERN, 2, 6],
+  ["K", K_PATTERN, 12, 6],
+];
+const BRICK_LAYOUT = [
+  [3,2],[4,2],[9,2],[10,2],[15,3],[16,3],[20,2],[21,2],
+  [5,13],[6,13],[17,13],[18,13],
+  [10,14],[11,14],[12,14],[13,14],[10,15],[13,15],[10,16],[13,16],
+];
+const STEEL_LAYOUT = [[6,3],[11,3],[17,3]];
+const WATER_LAYOUT = [[0,4],[1,4],[22,6],[23,6]];
+const BASE_RECT = { x: 11*GRID, y: PLAYFIELD_Y + 15*GRID, w: GRID*2, h: GRID*2 }; // (440,640,80,80)
 
-    <canvas class="emscripten" id="canvas3d"
-width="1280px"
-height="720px"
-    oncontextmenu="event.preventDefault()" tabindex=1 hidden>
-    </canvas>
+/* ==================== 界面文案（逐字照抄） ==================== */
+const START_LINES = [
+  "方向键 移动坦克    空格键 开炮    P 暂停    R 重开",
+  "消灭全部 5 辆敌方坦克即可获胜！",
+  "保护底部中央的基地鹰旗——基地被毁或 3 条生命耗尽则失败",
+  "小心：己方炮弹同样会击毁砖墙与基地（经典设定）",
+  "地图中央的 C、K 砖墙字母是身份标志，可被炮弹打碎",
+];
 
-    <div id="infobox">Loading, please wait ...</div>
+/* ==================== 背景图（assets/map-bg.png → base64 data URI） ==================== */
+const BG_DATA = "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";
 
-    <div id=html></div>
+/* ==================== 工具函数 ==================== */
+const TAU = Math.PI * 2;
+function rgb(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+/* Python round() 是银行家舍入（0.5 取偶），与 Math.round 不同，须保持一致 */
+function pyRound(v) {
+  const f = Math.floor(v), d = v - f;
+  if (d < 0.5) return f;
+  if (d > 0.5) return f + 1;
+  return (f % 2 === 0) ? f : f + 1;
+}
+function rndInt(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }   /* random.randint 闭区间 */
+function rndFloat(a, b) { return a + Math.random() * (b - a); }                 /* random.uniform */
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function poly(g, pts, fill) {
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  g.closePath();
+  if (fill) g.fill(); else g.stroke();
+}
+function circle(g, x, y, r, fill) {
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  if (fill) g.fill(); else g.stroke();
+}
+/* pygame Rect.colliderect：严格相交（贴边不算碰撞） */
+function intersect(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
 
-    <div id=crt  class=bottomright >
+/* ==================== 字体 ==================== */
+const FONT_FAMILY = '"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","SimHei",sans-serif';
+function fontStr(size, bold) { return (bold ? 'bold ' : '') + size + 'px ' + FONT_FAMILY; }
 
-        <div id="system" hidden>
-            <div class="button-container">
-                <button id="aiostop" disabled>AIO ⏏︎</button>
-                <button id="aiopaused_true" disabled>AIO ■</button>
-                <button id="aiopaused_false" disabled>AIO ▶</button>
-                <button id="pygame_mixer_music_pause" disabled>Music ■</button>
-            </div>
+/* ==================== 音效（WebAudio 合成，配方照抄 SoundManager） ==================== */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    try { audioCtx.resume(); } catch (e) { /* 静音运行 */ }
+  }
+}
+function tone(freq, ms, vol, sweep) {
+  const t0 = audioCtx.currentTime, dur = ms / 1000;
+  const o = audioCtx.createOscillator();
+  o.type = 'square';
+  o.frequency.setValueAtTime(freq, t0);
+  o.frequency.linearRampToValueAtTime(freq + sweep, t0 + dur);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function noiseBurst(ms, vol) {
+  const t0 = audioCtx.currentTime, dur = ms / 1000;
+  const n = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(g); g.connect(audioCtx.destination);
+  src.start(t0);
+}
+function playSound(name) {
+  if (!audioCtx) return;
+  try {
+    if (name === 'shoot') tone(880, 90, 0.30, -400);       /* 方波 880→480Hz，90ms，0.30 线性衰减 */
+    else if (name === 'brick') noiseBurst(120, 0.35);      /* 白噪声 120ms，0.35 */
+    else if (name === 'steel') tone(200, 70, 0.30, 0);     /* 方波 200Hz，70ms，0.30 */
+    else if (name === 'boom') noiseBurst(500, 0.60);       /* 白噪声 500ms，0.60 */
+    else if (name === 'hit') tone(220, 200, 0.35, -120);   /* 方波 220→100Hz，200ms，0.35 */
+  } catch (e) { audioCtx = null; }                          /* 音频失败就静音运行 */
+}
 
-            <div class="button-container">
-                <div id=load_min>min</div>
-                <div id=load_avg>avg</div>
-                <div id=load_max>max</div>
-              <button id="load_rst" disabled>RESET</button>
-            </div>
-
-            <div id="level">(battery level unknown)</div>
-            <div id="stateBattery">(charging state unknown)</div>
-
-        </div>
-
-        <div id=box class="emscripten_border" hidden=true>
-
-            <div id="info" class="trinfo"></div>
-
-            <iframe id="iframe" class="framed" name="iframe"
-width="470px" height="90%"
-allowtransparency="true"
-style="z-index: 10;"
-style="background: #FFFFFF;"
-frameborder="1"
-                allowfullscreen="true"
-                webkitallowfullscreen="true"
-                msallowfullscreen="true"
-                mozallowfullscreen="true"
-                sandbox="allow-same-origin allow-top-navigation allow-scripts allow-pointer-lock"
-                allow="autoplay; fullscreen *; geolocation; microphone; camera; midi; monetization; xr-spatial-tracking; gamepad; gyroscope; accelerometer; xr; cross-origin-isolated"
-                src="./empty.html"
-                scrolling="yes">
-            </iframe>
-        </div>
-
-    </div>
-
-
-    <div id="dlg" hidden>
-        <input type="file" id="dlg_multifile" multiple accept="image/*">
-        <label for="dlg_multifile">Select files</label>
-    </div>
-
-    <div id="pyconsole">
-        <div id="terminal" tabIndex=1 align="left"></div>
-    </div>
-
-    <script type="application/javascript">
-
-    globalThis.__canvas_resized = (self, ecw, ech) => {
-        console.warn("TODO: panda3d canvas monitor", self, ecw, ech)
+/* ==================== 预渲染贴图（逐帧只 blit） ==================== */
+/* 砖块 40x40：灰缝底 + 4 块 17x17 砖，左上 2px 高光 / 右下 2px 阴影 */
+function buildBrick(base, hi, lo) {
+  const c = mkCanvas(GRID, GRID), g = c.getContext('2d');
+  g.fillStyle = rgb(BRICK_MORTAR);
+  g.fillRect(0, 0, GRID, GRID);
+  for (const pos of [[2,2],[21,2],[2,21],[21,21]]) {
+    const x = pos[0], y = pos[1];
+    g.fillStyle = rgb(base); g.fillRect(x, y, 17, 17);
+    g.fillStyle = rgb(hi);   g.fillRect(x, y, 17, 2); g.fillRect(x, y, 2, 17);
+    g.fillStyle = rgb(lo);   g.fillRect(x, y + 15, 17, 2); g.fillRect(x + 15, y, 2, 17);
+  }
+  return c;
+}
+/* 钢墙 40x40 */
+function buildSteel() {
+  const c = mkCanvas(GRID, GRID), g = c.getContext('2d');
+  g.fillStyle = rgb(STEEL_BORDER); g.fillRect(0, 0, GRID, GRID);
+  g.fillStyle = rgb(STEEL_BASE);   g.fillRect(2, 2, 36, 36);
+  g.fillStyle = rgb(STEEL_HI);     g.fillRect(2, 2, 36, 2); g.fillRect(2, 2, 2, 36);
+  g.fillStyle = rgb(STEEL_LO);     g.fillRect(2, 36, 36, 2); g.fillRect(36, 2, 2, 36);
+  g.strokeStyle = rgb(STEEL_HI); g.lineWidth = 2;
+  poly(g, [[20,11],[29,20],[20,29],[11,20]], false);       /* 中心菱形描边 */
+  g.fillStyle = rgb(STEEL_HI);
+  for (const d of [[-12,-12],[12,-12],[-12,12],[12,12]]) circle(g, 20 + d[0], 20 + d[1], 2, true); /* 四角铆钉 */
+  return c;
+}
+/* 水面 40x40：两帧波浪动画，每 20 帧切换 */
+function buildWater(frame) {
+  const c = mkCanvas(GRID, GRID), g = c.getContext('2d');
+  g.fillStyle = rgb(WATER_A); g.fillRect(0, 0, GRID, GRID);
+  for (let i = 0; i < 3; i++) {
+    const y = 8 + i * 12;
+    g.fillStyle = rgb(WATER_WAVE);
+    for (let x = -8; x < 48; x += 16) {
+      const x0 = x + frame * 8;
+      g.fillRect(x0, y, 8, 2);
     }
-
-    async function custom_onload(debug_hidden) {
-        // this is called before anything python is loaded
-        // make your js customization here
-        console.log(__FILE__, "custom_onload")
-
-        pyconsole.hidden = debug_hidden
-        system.hidden = debug_hidden
-        transfer.hidden = debug_hidden
-        info.hidden = debug_hidden
-        box.hidden =  debug_hidden
-
-        show_infobox()
+    g.fillStyle = rgb(WATER_DARK); g.fillRect(0, y + 5, GRID, 2);
+  }
+  return c;
+}
+/* 基地鹰旗 80x80 */
+function buildEagle() {
+  const c = mkCanvas(GRID * 2, GRID * 2), g = c.getContext('2d');
+  g.fillStyle = rgb(EAGLE_STONE);    roundRect(g, 6, 58, 68, 14, 3); g.fill();
+  g.fillStyle = rgb(EAGLE_STONE_HI); g.fillRect(6, 58, 68, 4);
+  g.fillStyle = rgb(EAGLE_STONE_LO); roundRect(g, 2, 70, 76, 8, 2); g.fill();
+  g.strokeStyle = 'rgb(140,110,80)'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(66, 8); g.lineTo(66, 30); g.stroke();
+  g.fillStyle = rgb(EAGLE_FLAG); poly(g, [[66,8],[80,13],[66,18]], true);
+  g.fillStyle = rgb(EAGLE_BODY);
+  poly(g, [[10,24],[18,30],[26,36],[33,42],[37,46],[40,50],[43,46],[47,42],[54,36],[62,30],
+           [70,24],[76,34],[66,44],[54,50],[47,56],[40,58],[33,56],[26,50],[14,44],[4,34]], true);
+  g.fillStyle = rgb(EAGLE_DARK); poly(g, [[34,56],[40,68],[46,56]], true);
+  g.fillStyle = rgb(EAGLE_DARK); circle(g, 40, 24, 8, true);
+  g.fillStyle = rgb(EAGLE_BEAK);  poly(g, [[38,17],[47,21],[38,24]], true);
+  g.fillStyle = 'rgb(250,250,250)'; circle(g, 43, 21, 2, true);
+  g.fillStyle = 'rgb(20,20,20)';    circle(g, 44, 21, 1, true);
+  g.strokeStyle = 'rgb(250,240,200)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(40, 36); g.lineTo(40, 46); g.stroke();
+  g.beginPath(); g.moveTo(34, 41); g.lineTo(46, 41); g.stroke();
+  g.strokeStyle = rgb(EAGLE_BEAK);
+  g.beginPath(); g.moveTo(36, 58); g.lineTo(33, 66); g.stroke();
+  g.beginPath(); g.moveTo(44, 58); g.lineTo(47, 66); g.stroke();
+  return c;
+}
+/* 坦克 40x40：履带竖直 + 炮管随朝向 + 车身炮塔 */
+function buildTankTiles(body, turret) {
+  const out = {};
+  for (const f of DIR_ORDER) {
+    const c = mkCanvas(TANK_SIZE, TANK_SIZE), g = c.getContext('2d');
+    for (const tx of [3, 27]) {
+      g.fillStyle = rgb(TRACK); roundRect(g, tx, 4, 10, 32, 3); g.fill();
+      g.fillStyle = rgb(TRACK_LINE);
+      for (let i = 0; i < 5; i++) g.fillRect(tx + 2, 7 + i * 6, 6, 1);
     }
+    let bx, by;
+    if (f === UP)      { bx = 16; by = -2; }
+    else if (f === DOWN){ bx = 16; by = 18; }
+    else if (f === LEFT){ bx = -2; by = 16; }
+    else                { bx = 18; by = 16; }
+    const bw = (f === UP || f === DOWN) ? 8 : 22;
+    const bh = (f === UP || f === DOWN) ? 22 : 8;
+    g.fillStyle = rgb(TRACK); roundRect(g, bx, by, bw, bh, 3); g.fill();
+    g.fillStyle = rgb(body);  roundRect(g, 12, 8, 16, 24, 4); g.fill();
+    g.fillStyle = rgb(turret); circle(g, 20, 20, 7, true);
+    g.fillStyle = rgb(body);   circle(g, 20, 20, 4, true);
+    out[f] = c;
+  }
+  return out;
+}
+/* HUD 小坦克图标 22x22 */
+function buildMiniIcon() {
+  const c = mkCanvas(22, 22), g = c.getContext('2d');
+  g.fillStyle = rgb(TRACK); roundRect(g, 1, 2, 6, 18, 2); g.fill();
+  g.fillStyle = rgb(TRACK); roundRect(g, 15, 2, 6, 18, 2); g.fill();
+  g.fillStyle = rgb(PLAYER_BODY);   roundRect(g, 6, 4, 10, 14, 2); g.fill();
+  g.fillStyle = rgb(PLAYER_TURRET); roundRect(g, 9, 0, 4, 6, 1); g.fill();
+  return c;
+}
+const BRICK_TILES = [buildBrick(BRICK_BASE, BRICK_HI, BRICK_LO), buildBrick(BRICK_BASE2, BRICK_HI, BRICK_LO)];
+const BRICK_CK_TILE = buildBrick(CK_BRICK_BASE, CK_BRICK_HI, CK_BRICK_LO);
+const STEEL_TILE = buildSteel();
+const WATER_TILES = [buildWater(0), buildWater(1)];
+const EAGLE_TILE = buildEagle();
+const TANK_TILES = { player: buildTankTiles(PLAYER_BODY, PLAYER_TURRET), enemy: buildTankTiles(ENEMY_BODY, ENEMY_TURRET) };
+const MINI_ICON = buildMiniIcon();
 
-    function custom_prerun(){
-        // no python main and no (MEMFS + VFS) yet.
-        console.log(__FILE__, "custom_prerun")
-
+/* ==================== 地图（Level，与 level.py 一致） ==================== */
+class Level {
+  constructor() {
+    this.grid = Array.from({ length: ROWS }, () => new Array(COLS).fill(EMPTY));
+    this.letterCells = new Set();
+    for (const cell of BRICK_LAYOUT) this.grid[cell[1]][cell[0]] = BRICK;
+    for (const info of LETTERS) {
+      const name = info[0], pattern = info[1], col0 = info[2], row0 = info[3];
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 7; c++) {
+          if (pattern[r][c] === '1') {
+            this.grid[row0 + r][col0 + c] = BRICK;
+            this.letterCells.add((col0 + c) + ',' + (row0 + r));
+          }
+        }
+      }
     }
-
-    function custom_postrun(){
-        // python main and no VFS filesystem yet.
-        console.log(__FILE__, "custom_postrun")
-
+    for (const cell of STEEL_LAYOUT) this.grid[cell[1]][cell[0]] = STEEL;
+    for (const cell of WATER_LAYOUT) this.grid[cell[1]][cell[0]] = WATER;
+    this.baseRect = { x: BASE_RECT.x, y: BASE_RECT.y, w: BASE_RECT.w, h: BASE_RECT.h };
+    this.baseAlive = true;
+    this.waterTick = 0;
+  }
+  /* 矩形覆盖到的所有网格坐标（行优先，与 Python 一致） */
+  cellsOverlapped(rect) {
+    const c0 = Math.floor(rect.x / GRID);
+    const c1 = Math.floor((rect.x + rect.w - 1) / GRID);
+    const r0 = Math.floor((rect.y - PLAYFIELD_Y) / GRID);
+    const r1 = Math.floor((rect.y + rect.h - 1 - PLAYFIELD_Y) / GRID);
+    const out = [];
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++) {
+      for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) out.push([c, r]);
     }
-
-    function debug() {
-        // allow to gain access to dev tools from js console
-        // but only on desktop. difficult to reach when in iframe
-        python.config.debug = true
-        custom_onload(false)
-        Module.PyRun_SimpleString("shell.uptime()")
-        window_resize()
+    return out;
+  }
+  /* 坦克能否进入该矩形：出界 / 撞墙 / 撞水面 / 撞存活基地都算阻挡 */
+  collideTank(rect) {
+    if (rect.x < 0 || rect.y < PLAYFIELD_Y || rect.x + rect.w > WINDOW_WIDTH || rect.y + rect.h > WINDOW_HEIGHT) return true;
+    for (const cell of this.cellsOverlapped(rect)) {
+      const kind = this.grid[cell[1]][cell[0]];
+      if (kind === BRICK || kind === STEEL || kind === WATER) return true;
     }
-
-    function info_inline(data){
-        document.getElementById("info").innerHTML = data
+    if (this.baseAlive && intersect(rect, this.baseRect)) return true;
+    return false;
+  }
+  /* 炮弹撞到的第一块阻挡格（砖墙/钢墙）；水面不挡炮弹 */
+  bulletBlockCell(rect) {
+    for (const cell of this.cellsOverlapped(rect)) {
+      const kind = this.grid[cell[1]][cell[0]];
+      if (kind === BRICK || kind === STEEL) return { c: cell[0], r: cell[1], kind: kind };
     }
-
-    function info_online(url) {
-        // display info about current APK
-        fetch( url /*, options */)
-            .then((response) => response.text())
-            .then((html) => {
-                info_inline(html);
-        })
-        .catch((error) => {
-            console.warn(error);
-        });
+    return null;
+  }
+  destroyBrick(c, r) {
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS && this.grid[r][c] === BRICK) {
+      this.grid[r][c] = EMPTY;
+      return true;
     }
-
-    function frame_online(url) {
-        window.frames["iframe"].location = url;
+    return false;
+  }
+  baseHit(rect) { return this.baseAlive && intersect(rect, this.baseRect); }
+  draw(g) {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const kind = this.grid[r][c];
+        if (kind === EMPTY) continue;
+        const x = c * GRID, y = PLAYFIELD_Y + r * GRID;
+        if (kind === BRICK) {
+          g.drawImage(this.letterCells.has(c + ',' + r) ? BRICK_CK_TILE : BRICK_TILES[(c + r) % 2], x, y);
+        } else if (kind === STEEL) {
+          g.drawImage(STEEL_TILE, x, y);
+        } else if (kind === WATER) {
+          g.drawImage(WATER_TILES[Math.floor(this.waterTick / 20) % 2], x, y);
+        }
+      }
     }
+    if (this.baseAlive) g.drawImage(EAGLE_TILE, this.baseRect.x, this.baseRect.y);
+  }
+}
 
-    </script>
+/* ==================== 实体（与 sprites.py 一致） ==================== */
+class Tank {
+  constructor(x, y, facing, speed, body, turret, bulletSpeed, owner) {
+    this.x = x; this.y = y;
+    this.rect = { x: x, y: y, w: TANK_SIZE, h: TANK_SIZE };
+    this.facing = facing;
+    this.speed = speed;
+    this.body = body;
+    this.turret = turret;
+    this.bulletSpeed = bulletSpeed;
+    this.owner = owner;
+    this.alive = true;
+    this.shootCooldown = 0;
+    this.flash = 0;
+    this.shield = 0;
+  }
+  move(dx, dy, level, tanks) {
+    const nx = this.x + dx, ny = this.y + dy;
+    const trial = { x: pyRound(nx), y: pyRound(ny), w: TANK_SIZE, h: TANK_SIZE };
+    if (level.collideTank(trial)) return false;
+    for (const t of tanks) {
+      if (t !== this && t.alive && intersect(trial, t.rect)) return false;
+    }
+    this.x = nx; this.y = ny; this.rect = trial;
+    return true;
+  }
+  tryMoveForward(level, tanks) {
+    const v = DIRS[this.facing];
+    return this.move(v[0] * this.speed, v[1] * this.speed, level, tanks);
+  }
+  muzzlePos() {
+    const cx = this.rect.x + TANK_SIZE / 2, cy = this.rect.y + TANK_SIZE / 2;
+    const d = TANK_SIZE / 2 + BULLET_SIZE / 2 + 2;   /* = 27 */
+    if (this.facing === UP) return { x: cx, y: cy - d };
+    if (this.facing === DOWN) return { x: cx, y: cy + d };
+    if (this.facing === LEFT) return { x: cx - d, y: cy };
+    return { x: cx + d, y: cy };
+  }
+  fire(game) {
+    if (!this.alive || this.shootCooldown > 0) return null;
+    this.shootCooldown = (this.owner === 'player') ? PLAYER_SHOOT_COOLDOWN : ENEMY_SHOOT_COOLDOWN;
+    this.flash = 4;
+    const m = this.muzzlePos();
+    const b = new Bullet(m.x, m.y, this.facing, this.bulletSpeed, this.owner);
+    game.bullets.push(b);
+    game.onFire(this);
+    return b;
+  }
+  draw(g) {
+    if (!this.alive) return;
+    g.drawImage(TANK_TILES[this.owner][this.facing], this.rect.x, this.rect.y);
+    /* 枪口闪光（开炮后 flash=4 逐帧递减，>0 才画） */
+    if (this.flash > 0) {
+      const m = this.muzzlePos(), r = 5 + this.flash;
+      g.fillStyle = 'rgb(255,240,140)'; circle(g, m.x, m.y, r, true);
+      g.fillStyle = 'rgb(255,255,240)'; circle(g, m.x, m.y, Math.max(2, r - 3), true);
+    }
+    /* 出生护盾（闪烁光圈） */
+    if (this.shield > 0 && Math.floor(this.shield / 6) % 2 === 0) {
+      g.strokeStyle = 'rgba(200,230,255,0.35)';
+      g.lineWidth = 2;
+      circle(g, this.rect.x + 20, this.rect.y + 20, 20, false);
+    }
+  }
+}
 
+class PlayerTank extends Tank {
+  constructor(cell) {
+    const col = cell[0], row = cell[1];
+    super(col * GRID, PLAYFIELD_Y + row * GRID, UP, PLAYER_SPEED, PLAYER_BODY, PLAYER_TURRET, PLAYER_BULLET_SPEED, 'player');
+    this.shield = SPAWN_SHIELD_FRAMES;
+  }
+  update(game) {
+    if (!this.alive) return;
+    this.shootCooldown = Math.max(0, this.shootCooldown - 1);
+    this.flash = Math.max(0, this.flash - 1);
+    this.shield = Math.max(0, this.shield - 1);
+    for (const key of DIR_ORDER) {
+      if (isPressed(key)) {
+        this.facing = key;
+        const v = DIRS[key];
+        this.move(v[0] * this.speed, v[1] * this.speed, game.level, game.enemies);
+        break;
+      }
+    }
+  }
+  tryFire(game) {
+    let n = 0;
+    for (const b of game.bullets) if (b.owner === 'player' && b.alive) n++;
+    if (n >= PLAYER_MAX_BULLETS) {
+      game.addText('炮弹已满！', this.rect.x + 20, this.rect.y - 12, TEXT_GRAY, 14, 30);
+      return;
+    }
+    this.fire(game);
+  }
+}
+
+class EnemyTank extends Tank {
+  constructor(cell, index) {
+    const col = cell[0], row = cell[1];
+    super(col * GRID, PLAYFIELD_Y + row * GRID, DOWN, ENEMY_SPEED, ENEMY_BODY, ENEMY_TURRET, ENEMY_BULLET_SPEED, 'enemy');
+    this.index = index;
+    this.moveTimer = rndInt(40, 120);
+    this.shootTimer = rndInt(60, 180);
+    this.spawnFlash = 60;
+  }
+  update(game) {
+    if (!this.alive) return;
+    this.shootCooldown = Math.max(0, this.shootCooldown - 1);
+    this.flash = Math.max(0, this.flash - 1);
+    this.spawnFlash = Math.max(0, this.spawnFlash - 1);
+    this.shootTimer--;
+    if (this.shootTimer <= 0) {
+      this.facing = this.chooseDirection(game);
+      this.fire(game);
+      this.shootTimer = rndInt(100, 260);
+    }
+    this.moveTimer--;
+    if (!this.tryMoveForward(game.level, game.enemies) || this.moveTimer <= 0) {
+      this.facing = this.chooseDirection(game);
+      this.moveTimer = rndInt(50, 150);
+    }
+  }
+  chooseDirection(game) {
+    if (Math.random() < 0.35) {
+      let tx, ty;
+      if (game.player.alive) { tx = game.player.rect.x + 20; ty = game.player.rect.y + 20; }
+      else { tx = game.level.baseRect.x + 40; ty = game.level.baseRect.y + 40; }
+      const dx = tx - (this.rect.x + 20), dy = ty - (this.rect.y + 20);
+      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? RIGHT : LEFT;
+      return dy > 0 ? DOWN : UP;
+    }
+    const pool = DIR_ORDER.filter(d => d !== OPPOSITE[this.facing]);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  draw(g) {
+    super.draw(g);
+    if (this.spawnFlash > 0 && Math.floor(this.spawnFlash / 5) % 2 === 0) {
+      g.strokeStyle = 'rgb(255,255,255)';
+      g.lineWidth = 2;
+      circle(g, this.rect.x + 20, this.rect.y + 20, 24, false);
+    }
+  }
+}
+
+class Bullet {
+  constructor(x, y, facing, speed, owner) {
+    this.x = x; this.y = y;
+    this.rect = { x: 0, y: 0, w: BULLET_SIZE, h: BULLET_SIZE };
+    this.rect.x = pyRound(x) - 5; this.rect.y = pyRound(y) - 5;
+    this.facing = facing;
+    this.speed = speed;
+    this.owner = owner;
+    this.alive = true;
+  }
+  update(game) {
+    if (!this.alive) return;
+    const v = DIRS[this.facing];
+    this.x += v[0] * this.speed;
+    this.y += v[1] * this.speed;
+    const cx = pyRound(this.x), cy = pyRound(this.y);
+    this.rect.x = cx - 5; this.rect.y = cy - 5;
+    /* 飞出场地 */
+    if (this.rect.x < 0 || this.rect.y < PLAYFIELD_Y ||
+        this.rect.x + BULLET_SIZE > WINDOW_WIDTH || this.rect.y + BULLET_SIZE > WINDOW_HEIGHT) {
+      this.alive = false;
+      return;
+    }
+    /* 撞砖墙/钢墙：砖墙被击碎，钢墙弹火花 */
+    const hit = game.level.bulletBlockCell(this.rect);
+    if (hit) {
+      if (hit.kind === BRICK) {
+        game.level.destroyBrick(hit.c, hit.r);
+        game.spawnShards({ x: hit.c * GRID + GRID / 2, y: PLAYFIELD_Y + hit.r * GRID + GRID / 2 });
+        game.play('brick');
+      } else {
+        game.spawnSparks({ x: this.rect.x + 5, y: this.rect.y + 5 });
+        game.play('steel');
+      }
+      this.alive = false;
+      return;
+    }
+    /* 撞基地（敌我炮弹均可击毁基地，经典设定） */
+    if (game.level.baseHit(this.rect)) {
+      game.onBaseHit(this);
+      this.alive = false;
+      return;
+    }
+    /* 撞坦克：玩家炮弹打敌人，敌方炮弹打玩家（无敌帧内免疫） */
+    if (this.owner === 'player') {
+      for (const e of game.enemies) {
+        if (e.alive && intersect(this.rect, e.rect)) {
+          game.onEnemyKilled(e);
+          this.alive = false;
+          return;
+        }
+      }
+    } else {
+      const p = game.player;
+      if (p.alive && p.shield <= 0 && intersect(this.rect, p.rect)) {
+        game.onPlayerHit(this);
+        this.alive = false;
+        return;
+      }
+    }
+    /* 双方炮弹对撞：互相抵消 */
+    for (const b of game.bullets) {
+      if (b !== this && b.alive && b.owner !== this.owner && intersect(this.rect, b.rect)) {
+        b.alive = false;
+        this.alive = false;
+        game.spawnSparks({ x: this.rect.x + 5, y: this.rect.y + 5 });
+        game.play('hit');
+        return;
+      }
+    }
+  }
+  draw(g) {
+    if (!this.alive) return;
+    g.fillStyle = rgb(BULLET_OUTER); circle(g, this.rect.x + 5, this.rect.y + 5, 6, true);
+    g.fillStyle = rgb(BULLET_INNER); circle(g, this.rect.x + 5, this.rect.y + 5, 4, true);
+  }
+}
+
+class Particle {
+  constructor(x, y, vx, vy, life, color, size) {
+    this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+    this.life = life; this.maxLife = life;
+    this.color = color; this.size = size;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += 0.08;   /* 重力 */
+    this.life--;
+  }
+  draw(g) {
+    if (this.life <= 0) return;
+    const r = Math.max(1, pyRound(this.size * this.life / this.maxLife));
+    g.fillStyle = rgb(this.color);
+    circle(g, pyRound(this.x), pyRound(this.y), r, true);
+  }
+}
+
+class Explosion {
+  constructor(x, y, big) {
+    this.x = x; this.y = y;
+    this.timer = big ? EXPLOSION_BIG : EXPLOSION_SMALL;
+    this.max = this.timer;
+  }
+  get done() { return this.timer <= 0; }
+  update() { this.timer--; }
+  draw(g) {
+    const p = 1 - this.timer / this.max;
+    const r = 6 + p * 30;
+    g.fillStyle = rgb(EXPLOSION_OUTER); circle(g, this.x, this.y, Math.max(2, pyRound(r)), true);
+    g.fillStyle = rgb(EXPLOSION_MID);   circle(g, this.x, this.y, Math.max(1, pyRound(r * 0.66)), true);
+    g.fillStyle = rgb(EXPLOSION_INNER); circle(g, this.x, this.y, Math.max(1, pyRound(r * 0.3)), true);
+  }
+}
+
+class FloatingText {
+  constructor(text, x, y, color, size, life) {
+    this.text = text; this.color = color;
+    this.x = x; this.y = y;
+    this.life = life; this.max = life;
+    this.size = size;
+    this.vy = -0.8;
+  }
+  update() { this.y += this.vy; this.life--; }
+  draw(g) {
+    if (this.life <= 0) return;
+    g.save();
+    g.globalAlpha = this.life / this.max;
+    drawText(this.text, pyRound(this.x), pyRound(this.y), rgb(this.color), this.size, true, 'center');
+    g.restore();
+  }
+}
+
+/* ==================== 游戏主体（与 main.py 一致） ==================== */
+const STATE_START = 'start', STATE_PLAYING = 'playing', STATE_PAUSED = 'paused';
+const STATE_VICTORY = 'victory', STATE_FAIL = 'fail';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function drawText(text, x, y, color, size, bold, align) {
+  ctx.font = fontStr(size, bold);
+  ctx.fillStyle = color;
+  if (align === 'center') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
+  else if (align === 'right') { ctx.textAlign = 'right'; ctx.textBaseline = 'top'; }
+  else { ctx.textAlign = 'left'; ctx.textBaseline = 'top'; }
+  ctx.fillText(text, x, y);
+}
+
+/* 背景图：加载失败时兜底纯色 */
+let bgLoaded = false;
+const bgImg = new Image();
+if (BG_DATA.length > 0) {
+  bgImg.onload = function () { bgLoaded = true; };
+  bgImg.onerror = function () { bgLoaded = false; };
+  bgImg.src = 'data:image/png;base64,' + BG_DATA;
+}
+
+class Game {
+  constructor() {
+    this.state = STATE_START;
+    this.reset();
+  }
+  reset() {
+    this.level = new Level();
+    this.score = 0;
+    this.lives = PLAYER_LIVES;
+    this.player = new PlayerTank(PLAYER_SPAWN_CELLS[0]);
+    this.enemies = [];
+    this.bullets = [];
+    this.particles = [];
+    this.texts = [];
+    this.explosions = [];
+    this.spawned = 0;
+    this.destroyed = 0;
+    this.spawnTimer = ENEMY_SPAWN_INTERVAL;
+    this.endTimer = null;
+    this.pendingState = null;
+    this.failReason = '';
+    this.respawnTimer = null;
+    keyHeld.up = keyHeld.down = keyHeld.left = keyHeld.right = false;
+    touchCount.up = touchCount.down = touchCount.left = touchCount.right = 0;
+    touchById.clear();
+    this.frame = 0;
+    this.totalShots = 0;
+    this.playerShots = 0;
+  }
+  startGame() {
+    this.reset();
+    this.state = STATE_PLAYING;
+    for (let i = 0; i < 2; i++) this.spawnEnemy();
+    this.addText('消灭全部 5 辆敌方坦克！保护基地！', WINDOW_WIDTH / 2, PLAYFIELD_Y + 30, TEXT_GOLD, 20, 90);
+  }
+  handleAction() {   /* 空格键 / 开火键 */
+    if (this.state === STATE_START) this.startGame();
+    else if (this.state === STATE_VICTORY || this.state === STATE_FAIL) this.startGame();
+    else if (this.state === STATE_PLAYING) this.tryPlayerFire();
+  }
+  tryPlayerFire() {
+    if (this.state === STATE_PLAYING && this.player.alive) this.player.tryFire(this);
+  }
+  update() {
+    this.frame++;
+    this.level.waterTick++;
+    this.updateFx();
+    if (this.state !== STATE_PLAYING) return;
+    /* 延迟结算：先播完爆炸动画，再切到胜利/失败画面 */
+    if (this.endTimer !== null) {
+      this.endTimer--;
+      if (this.endTimer <= 0) this.state = this.pendingState;
+      return;
+    }
+    /* 敌方波次出场（最多 3 辆同屏，共 5 辆） */
+    this.spawnTimer--;
+    if (this.spawnTimer <= 0) this.spawnEnemy();
+    /* 玩家重生 */
+    if (this.respawnTimer !== null) {
+      this.respawnTimer--;
+      if (this.respawnTimer <= 0) {
+        this.respawnTimer = null;
+        this.player = this.spawnPlayer();
+      }
+    }
+    this.player.update(this);
+    for (const e of this.enemies.slice()) e.update(this);
+    for (const b of this.bullets.slice()) b.update(this);
+    this.bullets = this.bullets.filter(b => b.alive);
+    this.enemies = this.enemies.filter(e => e.alive);
+  }
+  updateFx() {
+    for (const p of this.particles) p.update();
+    this.particles = this.particles.filter(p => p.life > 0);
+    for (const t of this.texts) t.update();
+    this.texts = this.texts.filter(t => t.life > 0);
+    for (const ex of this.explosions) ex.update();
+    this.explosions = this.explosions.filter(ex => !ex.done);
+  }
+  spawnEnemy() {
+    if (this.spawned >= ENEMY_TOTAL) return;
+    let nAlive = 0;
+    for (const e of this.enemies) if (e.alive) nAlive++;
+    if (nAlive >= ENEMY_MAX_ACTIVE) return;
+    for (const cell of ENEMY_SPAWN_CELLS) {
+      const rect = { x: cell[0] * GRID, y: PLAYFIELD_Y + cell[1] * GRID, w: TANK_SIZE, h: TANK_SIZE };
+      let occupied = false;
+      for (const e of this.enemies) {
+        if (e.alive && intersect(rect, e.rect)) { occupied = true; break; }
+      }
+      if (occupied) continue;
+      this.enemies.push(new EnemyTank(cell, this.spawned));
+      this.spawned++;
+      this.spawnTimer = ENEMY_SPAWN_INTERVAL;
+      this.addText('敌坦克出现！', rect.x + TANK_SIZE / 2, rect.y - 26, TEXT_RED, 16, 45);
+      return;
+    }
+    this.spawnTimer = 30;
+  }
+  spawnPlayer() {
+    for (const cell of PLAYER_SPAWN_CELLS) {
+      const rect = { x: cell[0] * GRID, y: PLAYFIELD_Y + cell[1] * GRID, w: TANK_SIZE, h: TANK_SIZE };
+      let occupied = false;
+      for (const e of this.enemies) {
+        if (e.alive && intersect(rect, e.rect)) { occupied = true; break; }
+      }
+      if (!occupied) return new PlayerTank(cell);
+    }
+    return new PlayerTank(PLAYER_SPAWN_CELLS[0]);
+  }
+  onFire(tank) {
+    this.totalShots++;
+    if (tank.owner === 'player') this.playerShots++;
+    this.play('shoot');
+  }
+  onEnemyKilled(enemy) {
+    enemy.alive = false;
+    this.destroyed++;
+    this.score += SCORE_PER_KILL;
+    this.explosions.push(new Explosion(enemy.rect.x + 20, enemy.rect.y + 20, true));
+    this.spawnShards({ x: enemy.rect.x + 20, y: enemy.rect.y + 20 });
+    this.addText('+' + SCORE_PER_KILL, enemy.rect.x + 20, enemy.rect.y - 8, TEXT_GOLD, 24, 55);
+    this.addText('击毁敌坦克！', enemy.rect.x + 20, enemy.rect.y - 30, TEXT_RED, 16, 55);
+    this.play('boom');
+    if (this.destroyed >= ENEMY_TOTAL) this.scheduleEnd(STATE_VICTORY, '已消灭全部敌方坦克！');
+  }
+  onPlayerHit(bullet) {
+    if (!this.player.alive) return;
+    this.player.alive = false;
+    this.explosions.push(new Explosion(this.player.rect.x + 20, this.player.rect.y + 20, true));
+    this.addText('我方坦克被击毁！', WINDOW_WIDTH / 2, PLAYFIELD_Y + 60, TEXT_RED, 26, 70);
+    this.play('boom');
+    this.lives--;
+    if (this.lives <= 0) this.scheduleEnd(STATE_FAIL, '生命耗尽！');
+    else this.respawnTimer = RESPAWN_FRAMES;
+  }
+  onBaseHit(bullet) {
+    if (!this.level.baseAlive) return;
+    this.level.baseAlive = false;
+    this.explosions.push(new Explosion(this.level.baseRect.x + 40, this.level.baseRect.y + 40, true));
+    this.addText('基地被摧毁！', WINDOW_WIDTH / 2, PLAYFIELD_Y + 60, TEXT_RED, 26, 70);
+    this.play('boom');
+    this.scheduleEnd(STATE_FAIL, '基地被摧毁！');
+  }
+  scheduleEnd(state, reason) {
+    if (this.endTimer === null) {
+      this.endTimer = END_DELAY;
+      this.pendingState = state;
+      this.failReason = reason;
+    }
+  }
+  spawnShards(pos) {
+    for (let i = 0; i < 10; i++) {
+      const ang = rndFloat(0, TAU);
+      const sp = rndFloat(1.5, 3.5);
+      const color = SHARD_COLORS[Math.floor(Math.random() * SHARD_COLORS.length)];
+      this.particles.push(new Particle(pos.x, pos.y, Math.cos(ang) * sp, Math.sin(ang) * sp - 1, 30, color, 3));
+    }
+  }
+  spawnSparks(pos) {
+    for (let i = 0; i < 6; i++) {
+      const ang = rndFloat(0, TAU);
+      const sp = rndFloat(1.0, 2.5);
+      const color = SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)];
+      this.particles.push(new Particle(pos.x, pos.y, Math.cos(ang) * sp, Math.sin(ang) * sp, 18, color, 2));
+    }
+  }
+  addText(text, x, y, color, size, life) {
+    this.texts.push(new FloatingText(text, x, y, color, size, life));
+  }
+  play(name) { playSound(name); }
+  draw() {
+    if (bgLoaded) ctx.drawImage(bgImg, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+    else { ctx.fillStyle = rgb(COLOR_BG_FALLBACK); ctx.fillRect(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT); }
+    this.level.draw(ctx);
+    for (const b of this.bullets) b.draw(ctx);
+    for (const e of this.enemies) e.draw(ctx);
+    this.player.draw(ctx);
+    for (const p of this.particles) p.draw(ctx);
+    for (const ex of this.explosions) ex.draw(ctx);
+    for (const t of this.texts) t.draw(ctx);
+    this.drawHUD();
+    this.drawOverlay();
+  }
+  drawHUD() {
+    ctx.fillStyle = rgb(HUD_BG); ctx.fillRect(0, 0, WINDOW_WIDTH, HUD_HEIGHT);
+    ctx.fillStyle = rgb(HUD_LINE); ctx.fillRect(0, HUD_HEIGHT - 1, WINDOW_WIDTH, 1);
+    drawText('分数 ' + String(this.score).padStart(6, '0'), 14, 8, rgb(TEXT_GOLD), 20, false, 'left');
+    drawText('生命', 300, 8, rgb(TEXT_WHITE), 20, false, 'left');
+    for (let i = 0; i < Math.max(0, this.lives); i++) ctx.drawImage(MINI_ICON, 300 + 48 + i * 28, 9);
+    const remaining = ENEMY_TOTAL - this.destroyed;
+    drawText('剩余敌人 × ' + remaining, 560, 8, rgb(remaining <= 2 ? TEXT_RED : TEXT_WHITE), 20, false, 'left');
+    drawText('P 暂停', 946, 8, rgb(TEXT_GRAY), 20, false, 'right');
+  }
+  drawOverlay() {
+    if (this.state === STATE_START) this.drawStart();
+    else if (this.state === STATE_VICTORY) this.drawEnd(true);
+    else if (this.state === STATE_FAIL) this.drawEnd(false);
+    else if (this.state === STATE_PAUSED) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+      drawText('暂停中 · 按 P 继续', WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2, rgb(TEXT_WHITE), 44, true, 'center');
+    }
+  }
+  drawStart() {
+    const cx = WINDOW_WIDTH / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.47)';
+    ctx.fillRect(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+    drawText('坦 克 大 战', cx, 180, rgb(TEXT_GOLD), 64, true, 'center');
+    drawText('竞赛训练营附加题 · 程柯 · 轻量网页版', cx, 245, rgb(TEXT_WHITE), 24, false, 'center');
+    let y = 320;
+    for (const line of START_LINES) {
+      drawText(line, cx, y, 'rgb(230,236,240)', 20, false, 'center');
+      y += 34;
+    }
+    if (IS_TOUCH) drawText('手机上请用左下角方向键与右下角开火键', cx, 600, 'rgb(230,236,240)', 20, false, 'center');
+    if (Math.floor(this.frame / 30) % 2 === 0) {
+      drawText('按 空格键 开始游戏', cx, 560, rgb(TEXT_GOLD), 30, true, 'center');
+    }
+  }
+  drawEnd(victory) {
+    const cx = WINDOW_WIDTH / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.67)';
+    ctx.fillRect(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+    if (victory) {
+      drawText('胜 利 ！', cx, 240, rgb(TEXT_GOLD), 72, true, 'center');
+      drawText('已消灭全部 5 辆敌方坦克', cx, 320, rgb(TEXT_WHITE), 26, false, 'center');
+    } else {
+      drawText('失 败 ！', cx, 240, rgb(TEXT_RED), 72, true, 'center');
+      drawText(this.failReason, cx, 320, rgb(TEXT_WHITE), 26, false, 'center');
+    }
+    drawText('最终得分：' + this.score + '    剩余生命：' + Math.max(0, this.lives), cx, 366, rgb(TEXT_GOLD), 26, false, 'center');
+    if (Math.floor(this.frame / 30) % 2 === 0) {
+      drawText('按 R 或 空格键 重新开始', cx, 480, rgb(TEXT_WHITE), 30, true, 'center');
+    }
+  }
+}
+
+/* ==================== 输入 ==================== */
+const keyHeld = { up: false, down: false, left: false, right: false };
+const touchCount = { up: 0, down: 0, left: 0, right: 0 };
+const touchById = new Map();
+function isPressed(dir) { return keyHeld[dir] || touchCount[dir] > 0; }
+const game = new Game();
+
+window.addEventListener('keydown', function (e) {
+  ensureAudio();
+  if (e.repeat) return;   /* pygame 无按键重复 */
+  const code = e.code;
+  if (code === 'Space') {
+    e.preventDefault();
+    game.handleAction();
+  } else if (code === 'Enter') {
+    if (game.state === STATE_START) game.startGame();
+  } else if (code === 'KeyP') {
+    if (game.state === STATE_PLAYING) game.state = STATE_PAUSED;
+    else if (game.state === STATE_PAUSED) game.state = STATE_PLAYING;
+  } else if (code === 'KeyR') {
+    if (game.state === STATE_PLAYING || game.state === STATE_VICTORY || game.state === STATE_FAIL) game.startGame();
+  } else if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+    e.preventDefault();
+    if (game.state === STATE_PLAYING) keyHeld[DIR_BY_CODE[code]] = true;
+  }
+});
+window.addEventListener('keyup', function (e) {
+  const code = e.code;
+  if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+    keyHeld[DIR_BY_CODE[code]] = false;
+  }
+});
+window.addEventListener('blur', function () {
+  keyHeld.up = keyHeld.down = keyHeld.left = keyHeld.right = false;
+});
+
+/* 触屏虚拟手柄（'ontouchstart' in window 或 maxTouchPoints>0 才显示） */
+const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+if (IS_TOUCH) document.body.classList.add('touch');
+function touchStart(dir, id) {
+  touchById.set(id, dir);
+  touchCount[dir]++;
+}
+function touchEnd(id) {
+  if (!touchById.has(id)) return;
+  const d = touchById.get(id);
+  touchById.delete(id);
+  if (touchCount[d] > 0) touchCount[d]--;
+}
+const dirButtons = document.querySelectorAll('.dbtn');
+for (const btn of dirButtons) {
+  const d = btn.dataset.dir;
+  btn.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    ensureAudio();
+    for (const t of e.changedTouches) touchStart(d, t.identifier);
+  }, { passive: false });
+  btn.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) touchEnd(t.identifier);
+  }, { passive: false });
+  btn.addEventListener('touchcancel', function (e) {
+    for (const t of e.changedTouches) touchEnd(t.identifier);
+  });
+}
+document.getElementById('btn-fire').addEventListener('touchstart', function (e) {
+  e.preventDefault();
+  ensureAudio();
+  game.handleAction();
+}, { passive: false });
+document.addEventListener('pointerdown', ensureAudio);
+canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+/* ==================== 主循环（60fps，每帧推进一次） ==================== */
+let rafId = null;
+function tick() {
+  rafId = requestAnimationFrame(tick);
+  game.update();
+  game.draw();
+}
+rafId = requestAnimationFrame(tick);
+/* 关闭页面时清理 requestAnimationFrame */
+window.addEventListener('pagehide', function () { cancelAnimationFrame(rafId); });
+window.addEventListener('beforeunload', function () { cancelAnimationFrame(rafId); });
+</script>
 </body>
 </html>
